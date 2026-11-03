@@ -1683,6 +1683,9 @@ func providerKeyBase(provider string) string {
 	if strings.HasPrefix(provider, "alibaba:") {
 		return "alibaba"
 	}
+	if strings.HasPrefix(provider, "omp:") {
+		return "omp"
+	}
 	return provider
 }
 
