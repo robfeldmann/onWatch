@@ -122,6 +122,7 @@ type Handler struct {
 	grokTracker        *tracker.GrokTracker
 	kimiTracker        *tracker.KimiTracker
 	opencodeTracker    *tracker.OpenCodeTracker
+	ompTracker         *tracker.OMPTracker
 	ollamaTracker      *tracker.OllamaTracker
 	museTracker        *tracker.MuseTracker
 	commandCodeTracker *tracker.CommandCodeTracker
@@ -1312,6 +1313,7 @@ func providerCatalog() []providerCatalogItem {
 		{Key: "commandcode", Name: "Command Code", Description: "Command Code credit and rate-limit tracking", AutoDetectable: true},
 		{Key: "zenmux", Name: "Zenmux", Description: "Zenmux subscription quota tracking"},
 		{Key: "alibaba", Name: "Alibaba Token Plan", Description: "Alibaba Cloud Model Studio Token Plan usage tracking (browser cookies)"},
+		{Key: "omp", Name: "OMP Broker", Description: "Every account held by the OMP auth broker", AutoDetectable: false},
 	}
 }
 
@@ -1410,6 +1412,8 @@ func (h *Handler) providerConfiguredFromConfig(provider string) (configured, nee
 			return false, false
 		}
 		return h.config.AlibabaEnabled || strings.TrimSpace(h.config.AlibabaCookies) != "" || strings.TrimSpace(h.config.AlibabaCookiesFile) != "", true
+	case "omp":
+		return strings.TrimSpace(h.config.OMPBrokerURL) != "", false
 	default:
 		return false, false
 	}
@@ -1726,6 +1730,9 @@ func applyProviderConfig(dst, src *config.Config) {
 	dst.AlibabaRegion = src.AlibabaRegion
 	dst.AlibabaEnabled = src.AlibabaEnabled
 	dst.AlibabaDisabled = src.AlibabaDisabled
+	dst.OMPBrokerURL = src.OMPBrokerURL
+	dst.OMPBrokerToken = src.OMPBrokerToken
+	dst.OMPBrokerTokenCommand = src.OMPBrokerTokenCommand
 	dst.AntigravityBaseURL = src.AntigravityBaseURL
 	dst.AntigravityCSRFToken = src.AntigravityCSRFToken
 	dst.AntigravityEnabled = src.AntigravityEnabled
@@ -2718,6 +2725,8 @@ func (h *Handler) Current(w http.ResponseWriter, r *http.Request) {
 		respondJSON(w, http.StatusOK, h.buildZenmuxCurrent(r.Context()))
 	case "alibaba":
 		h.currentAlibaba(w, r)
+	case "omp":
+		h.currentOMP(w, r)
 	default:
 		respondError(w, http.StatusBadRequest, fmt.Sprintf("unknown provider: %s", provider))
 	}
@@ -3667,6 +3676,8 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 		h.historyZenmux(w, r)
 	case "alibaba":
 		h.historyAlibaba(w, r)
+	case "omp":
+		h.historyOMP(w, r)
 	default:
 		respondError(w, http.StatusBadRequest, fmt.Sprintf("unknown provider: %s", provider))
 	}
@@ -4901,6 +4912,8 @@ func (h *Handler) Cycles(w http.ResponseWriter, r *http.Request) {
 		h.cyclesCommandCode(w, r)
 	case "alibaba":
 		h.cyclesAlibaba(w, r)
+	case "omp":
+		h.cyclesOMP(w, r)
 	default:
 		respondError(w, http.StatusBadRequest, fmt.Sprintf("unknown provider: %s", provider))
 	}
@@ -5250,6 +5263,8 @@ func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 		h.summaryCommandCode(w, r)
 	case "alibaba":
 		h.summaryAlibaba(w, r)
+	case "omp":
+		h.summaryOMP(w, r)
 	default:
 		respondError(w, http.StatusBadRequest, fmt.Sprintf("unknown provider: %s", provider))
 	}
